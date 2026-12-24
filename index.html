@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10121f">
+  <link rel="icon" href="data:,">
+  <title>Block Blast — Main Sebentar</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #10121f;
+      color: #f7f5ff;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      --muted: #9a9bb2;
+      --panel: rgba(31, 33, 52, .78);
+      --line: rgba(255, 255, 255, .09);
+      --lime: #c5f36a;
+      --cell: #292b40;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      background:
+        radial-gradient(ellipse at 50% -18%, rgba(116, 87, 255, .25), transparent 49%),
+        radial-gradient(ellipse at 100% 85%, rgba(28, 196, 179, .09), transparent 34%),
+        #10121f;
+    }
+
+    button { font: inherit; }
+
+    .app {
+      width: min(100% - 32px, 480px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 26px 0 34px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .topbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 15px;
+      font-weight: 850;
+      letter-spacing: .13em;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 3px;
+      transform: rotate(-8deg);
+    }
+
+    .brand-mark i {
+      border-radius: 4px;
+      background: var(--lime);
+      box-shadow: 0 0 14px rgba(197, 243, 106, .22);
+    }
+
+    .brand-mark i:nth-child(2) { opacity: .7; }
+    .brand-mark i:nth-child(3) { opacity: .45; }
+    .brand-mark i:nth-child(4) { opacity: .85; }
+
+    .icon-button {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      color: #d7d6e7;
+      background: rgba(255, 255, 255, .045);
+      cursor: pointer;
+      transition: background .18s, transform .18s;
+    }
+
+    .icon-button:hover { background: rgba(255, 255, 255, .1); transform: translateY(-1px); }
+    .icon-button:focus-visible, button:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+    .icon-button svg { width: 19px; height: 19px; }
+
+    .heading { width: 100%; margin-bottom: 21px; text-align: center; }
+    .eyebrow {
+      margin: 0 0 6px;
+      color: var(--lime);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+
+    h1 { margin: 0; font-size: clamp(29px, 8vw, 39px); line-height: 1.07; letter-spacing: -.055em; }
+    .subtitle { margin: 9px 0 0; color: var(--muted); font-size: 13px; }
+
+    .score-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 11px;
+      margin-bottom: 14px;
+    }
+
+    .score-card {
+      min-height: 66px;
+      padding: 12px 15px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .score-label { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+    .score-value { margin-top: 3px; font-size: 22px; font-weight: 850; line-height: 1; letter-spacing: -.03em; }
+    .score-card:first-child .score-value { color: var(--lime); }
+
+    .board-wrap {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 19px;
+      background: linear-gradient(145deg, rgba(42, 44, 66, .96), rgba(25, 27, 43, .96));
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .28), inset 0 1px rgba(255, 255, 255, .06);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: clamp(4px, 1.15vw, 6px);
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      border-radius: clamp(4px, 1.4vw, 8px);
+      background: var(--cell);
+      cursor: pointer;
+      transition: background .12s, transform .12s, box-shadow .12s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .cell.filled { background: var(--fill, #a788ff); box-shadow: inset 0 -3px rgba(0, 0, 0, .13), 0 2px 8px color-mix(in srgb, var(--fill, #a788ff) 28%, transparent); }
+    .cell.preview { background: color-mix(in srgb, var(--preview, #c5f36a) 72%, #292b40); }
+    .cell.invalid { background: rgba(255, 101, 125, .45); }
+    .cell.clearing { animation: pop .24s ease-in both; }
+    .cell:disabled { cursor: default; }
+
+    @keyframes pop {
+      0% { transform: scale(1); }
+      55% { transform: scale(.74); background: white; }
+      100% { transform: scale(.2); opacity: .2; }
+    }
+
+    .tray-heading {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 22px 2px 11px;
+    }
+
+    .tray-heading h2 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .hint { color: var(--muted); font-size: 11px; }
+
+    .tray {
+      width: 100%;
+      min-height: 96px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .piece-slot {
+      min-height: 90px;
+      display: grid;
+      place-items: center;
+      padding: 9px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--panel);
+      cursor: pointer;
+      transition: border-color .16s, background .16s, transform .16s;
+    }
+
+    .piece-slot:hover:not(:disabled) { transform: translateY(-2px); background: rgba(43, 45, 68, .92); }
+    .piece-slot.selected { border-color: rgba(197, 243, 106, .76); background: rgba(197, 243, 106, .09); box-shadow: 0 0 0 1px rgba(197, 243, 106, .12); }
+    .piece-slot.used { visibility: hidden; }
+    .piece-slot:disabled { cursor: default; }
+
+    .piece-shape {
+      display: grid;
+      gap: 4px;
+      justify-content: center;
+      align-content: center;
+    }
+
+    .piece-dot {
+      width: clamp(13px, 4vw, 19px);
+      height: clamp(13px, 4vw, 19px);
+      border-radius: 4px;
+      background: var(--piece-color, #a788ff);
+      box-shadow: inset 0 -2px rgba(0, 0, 0, .13);
+    }
+    .piece-dot.empty { visibility: hidden; }
+
+    .bottom-note { margin: 15px 0 0; color: #777a94; font-size: 10px; text-align: center; }
+
+    .overlay {
+      position: fixed;
+      z-index: 3;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background: rgba(10, 11, 20, .74);
+      backdrop-filter: blur(9px);
+    }
+
+    .overlay[hidden] { display: none; }
+    .dialog {
+      width: min(100%, 340px);
+      padding: 28px 24px 23px;
+      border: 1px solid rgba(255, 255, 255, .13);
+      border-radius: 23px;
+      background: #22243a;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .4);
+      text-align: center;
+    }
+    .dialog-icon { font-size: 37px; }
+    .dialog h2 { margin: 10px 0 7px; font-size: 24px; letter-spacing: -.04em; }
+    .dialog p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .dialog .final-score { margin: 17px 0; color: var(--lime); font-size: 30px; font-weight: 850; }
+    .primary-button {
+      width: 100%;
+      min-height: 48px;
+      border: 0;
+      border-radius: 13px;
+      background: var(--lime);
+      color: #202519;
+      font-size: 13px;
+      font-weight: 850;
+      cursor: pointer;
+      transition: filter .16s, transform .16s;
+    }
+    .primary-button:hover { filter: brightness(1.06); transform: translateY(-1px); }
+
+    @media (max-width: 380px) {
+      .app { width: min(100% - 24px, 480px); padding-top: 18px; }
+      .board-wrap { padding: 8px; }
+      .tray { gap: 7px; }
+      .piece-slot { min-height: 82px; padding: 6px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand" aria-label="Block Blast">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span>BLOCK BLAST</span>
+      </div>
+      <button class="icon-button" id="restartButton" type="button" aria-label="Mulai permainan baru" title="Mulai permainan baru">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 7v5h-5M4.7 16a8 8 0 0 0 13.6 1.2L20 12M4 17v-5h5m10.3-4A8 8 0 0 0 5 6.8L4 12"></path>
+        </svg>
+      </button>
+    </header>
+
+    <section class="heading" aria-labelledby="gameTitle">
+      <p class="eyebrow">Santai dulu, susun dulu</p>
+      <h1 id="gameTitle">Block Blast</h1>
+      <p class="subtitle">Pasang blok, bersihkan garis, kejar skor tertinggi.</p>
+    </section>
+
+    <section class="score-row" aria-label="Skor permainan">
+      <div class="score-card"><span class="score-label">Skor</span><span class="score-value" id="score">0</span></div>
+      <div class="score-card"><span class="score-label">Rekor</span><span class="score-value" id="bestScore">0</span></div>
+    </section>
+
+    <section class="board-wrap" aria-label="Papan permainan">
+      <div class="board" id="board" role="grid" aria-label="Papan 8 kali 8"></div>
+    </section>
+
+    <div class="tray-heading">
+      <h2>Keping kamu</h2>
+      <span class="hint" id="hint">Pilih keping untuk mulai</span>
+    </div>
+    <section class="tray" id="tray" aria-label="Pilihan keping"></section>
+    <p class="bottom-note">Ketuk keping, lalu ketuk papan untuk memasangnya</p>
+  </main>
+
+  <div class="overlay" id="gameOver" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle" hidden>
+    <div class="dialog">
+      <div class="dialog-icon" aria-hidden="true">🧩</div>
+      <h2 id="gameOverTitle">Permainan selesai</h2>
+      <p>Belum ada ruang untuk keping yang tersisa. Siap coba lagi?</p>
+      <div class="final-score" id="finalScore">0</div>
+      <button class="primary-button" id="playAgain" type="button">Main lagi</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SIZE = 8;
+      const COLORS = ["#a788ff", "#ff8c9d", "#55d9c4", "#ffc56e", "#69b9ff", "#d0ed6b"];
+      const SHAPES = [
+        [[0, 0]],
+        [[0, 0], [0, 1]],
+        [[0, 0], [1, 0]],
+        [[0, 0], [0, 1], [1, 0]],
+        [[0, 0], [0, 1], [1, 1]],
+        [[0, 0], [1, 0], [1, 1]],
+        [[0, 1], [1, 0], [1, 1]],
+        [[0, 0], [0, 1], [0, 2]],
+        [[0, 0], [1, 0], [2, 0]],
+        [[0, 0], [0, 1], [0, 2], [0, 3]],
+        [[0, 0], [1, 0], [2, 0], [3, 0]],
+        [[0, 0], [0, 1], [0, 2], [1, 0]],
+        [[0, 0], [1, 0], [2, 0], [2, 1]],
+        [[0, 0], [1, 0], [1, 1], [2, 1]],
+        [[0, 1], [1, 0], [1, 1], [2, 0]],
+        [[0, 0], [0, 1], [0, 2], [1, 1]],
+        [[0, 0], [0, 1], [1, 0], [1, 1]],
+        [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]],
+        [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+        [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]]
+      ];
+
+      const boardElement = document.querySelector("#board");
+      const trayElement = document.querySelector("#tray");
+      const scoreElement = document.querySelector("#score");
+      const bestElement = document.querySelector("#bestScore");
+      const hintElement = document.querySelector("#hint");
+      const gameOverElement = document.querySelector("#gameOver");
+      const finalScoreElement = document.querySelector("#finalScore");
+      let board;
+      let pieces;
+      let selectedIndex = -1;
+      let score = 0;
+      let best = loadBest();
+      let locked = false;
+
+      function loadBest() {
+        try {
+          return Number(localStorage.getItem("block-blast-best")) || 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveBest() {
+        try {
+          localStorage.setItem("block-blast-best", String(best));
+        } catch {
+          // The current game remains playable if browser storage is unavailable.
+        }
+      }
+
+      function newPiece() {
+        const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+        return { shape, color: COLORS[Math.floor(Math.random() * COLORS.length)], used: false };
+      }
+
+      function startGame() {
+        board = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+        pieces = Array.from({ length: 3 }, newPiece);
+        selectedIndex = -1;
+        score = 0;
+        locked = false;
+        gameOverElement.hidden = true;
+        updateScores();
+        render();
+        hintElement.textContent = "Pilih keping untuk mulai";
+      }
+
+      function updateScores() {
+        scoreElement.textContent = score.toLocaleString("id-ID");
+        bestElement.textContent = best.toLocaleString("id-ID");
+      }
+
+      function render() {
+        boardElement.replaceChildren();
+        board.forEach((row, r) => row.forEach((value, c) => {
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cell";
+          cell.setAttribute("role", "gridcell");
+          cell.setAttribute("aria-label", `Baris ${r + 1}, kolom ${c + 1}${value ? ", terisi" : ", kosong"}`);
+          if (value) {
+            cell.classList.add("filled");
+            cell.style.setProperty("--fill", value);
+          }
+          cell.addEventListener("mouseenter", () => previewAt(r, c));
+          cell.addEventListener("focus", () => previewAt(r, c));
+          cell.addEventListener("click", () => placeAt(r, c));
+          boardElement.append(cell);
+        }));
+
+        trayElement.replaceChildren();
+        pieces.forEach((piece, index) => {
+          const slot = document.createElement("button");
+          slot.type = "button";
+          slot.className = "piece-slot";
+          slot.setAttribute("aria-label", piece.used ? `Keping ${index + 1}, sudah dipakai` : `Pilih keping ${index + 1}, ${piece.shape.length} blok`);
+          slot.setAttribute("aria-pressed", String(selectedIndex === index));
+          slot.disabled = piece.used || locked;
+          if (piece.used) slot.classList.add("used");
+          if (selectedIndex === index) slot.classList.add("selected");
+          slot.addEventListener("click", () => selectPiece(index));
+
+          const rows = Math.max(...piece.shape.map(([r]) => r)) + 1;
+          const cols = Math.max(...piece.shape.map(([, c]) => c)) + 1;
+          const shape = document.createElement("span");
+          shape.className = "piece-shape";
+          shape.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+          shape.setAttribute("aria-hidden", "true");
+          const occupied = new Set(piece.shape.map(([r, c]) => `${r},${c}`));
+          for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+              const dot = document.createElement("i");
+              dot.className = `piece-dot${occupied.has(`${r},${c}`) ? "" : " empty"}`;
+              dot.style.setProperty("--piece-color", piece.color);
+              shape.append(dot);
+            }
+          }
+          slot.append(shape);
+          trayElement.append(slot);
+        });
+      }
+
+      function selectPiece(index) {
+        if (locked || pieces[index].used) return;
+        selectedIndex = selectedIndex === index ? -1 : index;
+        hintElement.textContent = selectedIndex < 0 ? "Pilih keping untuk mulai" : "Sekarang pilih posisi di papan";
+        render();
+      }
+
+      function canPlace(shape, row, col) {
+        return shape.every(([dr, dc]) => {
+          const r = row + dr;
+          const c = col + dc;
+          return r >= 0 && r < SIZE && c >= 0 && c < SIZE && board[r][c] === null;
+        });
+      }
+
+      function previewAt(row, col) {
+        if (selectedIndex < 0 || locked) return;
+        const piece = pieces[selectedIndex];
+        const valid = canPlace(piece.shape, row, col);
+        const cells = new Map(piece.shape.map(([dr, dc]) => [`${row + dr},${col + dc}`, valid ? piece.color : "#ff657d"]));
+        boardElement.querySelectorAll(".cell").forEach((cell, index) => {
+          cell.classList.remove("preview", "invalid");
+          cell.style.removeProperty("--preview");
+          const r = Math.floor(index / SIZE);
+          const c = index % SIZE;
+          const color = cells.get(`${r},${c}`);
+          if (color && !board[r][c]) {
+            cell.classList.add(valid ? "preview" : "invalid");
+            cell.style.setProperty("--preview", color);
+          }
+        });
+      }
+
+      function placeAt(row, col) {
+        if (selectedIndex < 0 || locked) {
+          if (selectedIndex < 0) hintElement.textContent = "Pilih keping di bawah dulu";
+          return;
+        }
+        const piece = pieces[selectedIndex];
+        if (!canPlace(piece.shape, row, col)) {
+          hintElement.textContent = "Posisi itu belum bisa, coba yang lain";
+          return;
+        }
+
+        piece.shape.forEach(([dr, dc]) => { board[row + dr][col + dc] = piece.color; });
+        score += piece.shape.length;
+        piece.used = true;
+        selectedIndex = -1;
+
+        const fullRows = board.map((line, r) => line.every(Boolean) ? r : -1).filter(r => r >= 0);
+        const fullCols = Array.from({ length: SIZE }, (_, c) => c).filter(c => board.every(line => line[c]));
+        const cleared = new Set();
+        fullRows.forEach(r => { for (let c = 0; c < SIZE; c++) cleared.add(`${r},${c}`); });
+        fullCols.forEach(c => { for (let r = 0; r < SIZE; r++) cleared.add(`${r},${c}`); });
+
+        if (cleared.size) {
+          cleared.forEach(key => {
+            const [r, c] = key.split(",").map(Number);
+            board[r][c] = null;
+          });
+          score += cleared.size * 10 + Math.max(0, fullRows.length + fullCols.length - 1) * 15;
+          hintElement.textContent = `${fullRows.length + fullCols.length} garis bersih! Mantap!`;
+        } else {
+          hintElement.textContent = "Bagus! Pilih keping berikutnya";
+        }
+
+        if (score > best) {
+          best = score;
+          saveBest();
+        }
+        updateScores();
+
+        if (pieces.every(item => item.used)) pieces = Array.from({ length: 3 }, newPiece);
+        render();
+        if (!hasAnyMove()) endGame();
+      }
+
+      function hasAnyMove() {
+        return pieces.some(piece => !piece.used && piece.shape.some(([dr, dc]) => {
+          const maxRow = SIZE - 1 - dr;
+          const maxCol = SIZE - 1 - dc;
+          for (let r = 0; r <= maxRow; r++) {
+            for (let c = 0; c <= maxCol; c++) {
+              if (canPlace(piece.shape, r, c)) return true;
+            }
+          }
+          return false;
+        }));
+      }
+
+      function endGame() {
+        locked = true;
+        finalScoreElement.textContent = score.toLocaleString("id-ID");
+        gameOverElement.hidden = false;
+        document.querySelector("#playAgain").focus();
+        render();
+      }
+
+      document.querySelector("#restartButton").addEventListener("click", startGame);
+      document.querySelector("#playAgain").addEventListener("click", startGame);
+      startGame();
+    })();
+  </script>
+</body>
+</html>
