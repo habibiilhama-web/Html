@@ -108,6 +108,30 @@ body.wil-high-contrast{filter:contrast(1.12)}
 body.wil-hide-badges .card .badge{display:none!important}
 
 .gameTiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.gameTile{background:#fff;border:2px solid #292929;border-radius:16px;padding:12px 8px;text-align:left;display:flex;flex-direction:column;gap:5px;min-height:112px;color:#222;box-shadow:2px 3px 0 #292929}.gameTile span{font-size:27px}.gameTile b{font-size:13px}.gameTile small{color:#7b42c8;font-weight:800}.gameChoices{display:flex;gap:7px;flex-wrap:wrap}.gameChoices .btn{flex:1;min-width:90px}.reactionBox{display:block;width:100%;height:125px;margin-top:12px;border:0;border-radius:16px;background:#e8e8e8;font-size:20px;font-weight:900;color:#333}.memoryBtns{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}.memoryBtns button{height:75px;border:0;border-radius:15px;font-size:32px;background:#f1e7d7}.ticGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;max-width:290px;margin:14px auto}.ticGrid button{aspect-ratio:1;border:2px solid #333;border-radius:12px;background:#fff;font-size:35px;font-weight:900}.clickPad{width:100%;height:125px;border:2px solid #333;border-radius:16px;background:#ffd36b;font-size:25px;font-weight:900;margin-top:12px}.clickPad:disabled{opacity:.5}.diceDisplay{text-align:center;font-size:76px;margin:14px}.gameMenu{margin-bottom:16px}
+.statsIntro{font-size:13px;color:#666;line-height:1.55;margin-bottom:12px}
+.statsCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.statsCard,.statsPanel{background:#fff;border:2px solid #2B2B2B;border-radius:16px;padding:13px;box-shadow:2px 3px 0 #2B2B2B}
+.statsCard small{display:block;color:#666;font-size:12px;font-weight:700}
+.statsCard strong{display:block;font-size:28px;line-height:1.2;margin:5px 0}
+.statsCard span{font-size:11px;color:#777}
+.statsPanel{margin-top:12px}
+.statsPanel h3{font-size:15px;margin-bottom:10px}
+.statsBars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px;align-items:end;min-height:130px}
+.statsBarDay{display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px;height:130px;font-size:10px;color:#777}
+.statsBarValue{font-size:10px;font-weight:800;color:#2B2B2B}
+.statsBar{width:100%;min-height:5px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#ff806b,#ff3b30)}
+.statsList{display:grid;gap:8px}
+.statsListRow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 10px;background:#FFF1DC;border-radius:11px;font-size:13px}
+.statsListRow strong{white-space:nowrap}
+.statsEmpty{font-size:13px;color:#777;line-height:1.5}
+.statsReset{margin-top:12px}
+@media(max-width:360px){.statsCards{gap:7px}.statsCard{padding:10px}.statsCard strong{font-size:24px}}
+body.theme-dark .statsCard,body.theme-dark .statsPanel{background:#202431;color:#f3f4f6;border-color:#697086;box-shadow:none}
+body.theme-dark .statsListRow{background:#171b25}
+body.theme-dark .statsCard small,body.theme-dark .statsCard span,body.theme-dark .statsIntro,body.theme-dark .statsEmpty,body.theme-dark .statsBarValue{color:#c3c8d4}
+body.theme-purple .statsCard,body.theme-purple .statsPanel{background:#2a1b40;color:#fff;border-color:#a77be8;box-shadow:none}
+body.theme-purple .statsListRow{background:#211633}
+body.theme-purple .statsCard small,body.theme-purple .statsCard span,body.theme-purple .statsIntro,body.theme-purple .statsEmpty,body.theme-purple .statsBarValue{color:#d8c6f0}
 .chessControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .chessControls select{flex:1;min-width:145px;margin:0}
 .chessBoard{width:min(100%,440px);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);margin:12px auto;border:4px solid #382b24;border-radius:8px;overflow:hidden;touch-action:manipulation}
@@ -255,6 +279,7 @@ const tools=[
 {id:'deviceinfo',cat:'Utilities',cls:'c5',icon:'📱',title:'Info Device HP',desc:'Lihat jenis perangkat, browser, layar, bahasa, dan status internet'},
 {id:'cyberglossary',cat:'Utilities',cls:'c6',icon:'🛡️',title:'Kamus Siber',desc:'Kenali jenis hacker dan istilah keamanan digital'},
 {id:'phonephoto',cat:'Utilities',cls:'c6',icon:'🔎',title:'Deteksi Info HP dari Foto',desc:'Baca model dan spesifikasi dari screenshot Tentang Telepon'},
+{id:'stats',cat:'Utilities',cls:'c7',icon:'📊',title:'Dashboard Statistik',desc:'Lihat aktivitas, tool paling sering dibuka, dan tren penggunaan'},
 {id:'screenshot',cat:'Canvas',cls:'c5',icon:'📸',title:'Foto Full Web',desc:'Panduan screenshot panjang'},
 {id:'translate',cat:'AI',cls:'c6',icon:'🌐',title:'Translate',desc:'Indonesia <-> Inggris cepat'},
 {id:'zodiak',cat:'Utilities',cls:'c7',icon:'⭐',title:'Zodiak & Weton',desc:'Cek zodiak dari tanggal lahir'},
@@ -302,7 +327,80 @@ function contactAdmin(){
  const message=encodeURIComponent('Halo Admin Wilverse, saya ingin bertanya tentang aplikasi Wilverse.');
  window.open(`https://wa.me/6283840454651?text=${message}`,'_blank','noopener,noreferrer');
 }
+const WILVERSE_STATS_KEY='wilverseUsageStats';
+let wilverseStatsError='';
+function wilverseStatsDayKey(date){
+ return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+function readWilverseStats(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(WILVERSE_STATS_KEY)||'{}');
+  if(!saved||typeof saved!=='object'||Array.isArray(saved))throw new Error('Format data statistik tidak valid.');
+  return{
+   byTool:saved.byTool&&typeof saved.byTool==='object'&&!Array.isArray(saved.byTool)?saved.byTool:{},
+   byDay:saved.byDay&&typeof saved.byDay==='object'&&!Array.isArray(saved.byDay)?saved.byDay:{},
+   recent:Array.isArray(saved.recent)?saved.recent:[]
+  };
+ }catch(error){
+  wilverseStatsError=error.message||'Data statistik tidak dapat dibaca.';
+  return{byTool:{},byDay:{},recent:[]};
+ }
+}
+function recordWilverseToolUse(id){
+ const tool=tools.find(item=>item.id===id);
+ if(!tool||id==='stats')return;
+ const stats=readWilverseStats(),today=new Date(),day=wilverseStatsDayKey(today);
+ stats.byTool[id]=(Number(stats.byTool[id])||0)+1;
+ stats.byDay[day]=(Number(stats.byDay[day])||0)+1;
+ const cutoff=new Date(today);cutoff.setDate(cutoff.getDate()-89);
+ Object.keys(stats.byDay).forEach(key=>{if(key<wilverseStatsDayKey(cutoff))delete stats.byDay[key];});
+ stats.recent.unshift({id,at:today.toISOString()});
+ stats.recent=stats.recent.slice(0,10);
+ try{
+  localStorage.setItem(WILVERSE_STATS_KEY,JSON.stringify(stats));
+  wilverseStatsError='';
+ }catch(error){wilverseStatsError=error.message||'Statistik tidak dapat disimpan di browser ini.';}
+}
+function renderWilverseStats(){
+ const stats=readWilverseStats(),toolMap=new Map(tools.map(tool=>[tool.id,tool]));
+ const counts=Object.entries(stats.byTool).filter(([id,count])=>toolMap.has(id)&&Number.isFinite(Number(count))&&Number(count)>0);
+ const total=counts.reduce((sum,[,count])=>sum+Number(count),0);
+ const unique=counts.length;
+ const days=[];
+ for(let offset=6;offset>=0;offset--){
+  const date=new Date();date.setDate(date.getDate()-offset);
+  days.push({date,key:wilverseStatsDayKey(date),label:date.toLocaleDateString('id-ID',{weekday:'short'})});
+ }
+ const weekTotal=days.reduce((sum,item)=>sum+(Number(stats.byDay[item.key])||0),0);
+ const maxDay=Math.max(1,...days.map(item=>Number(stats.byDay[item.key])||0));
+ const topTools=counts.sort((a,b)=>Number(b[1])-Number(a[1])).slice(0,5);
+ const categories={};
+ counts.forEach(([id,count])=>{const category=toolMap.get(id).cat;categories[category]=(categories[category]||0)+Number(count);});
+ const topCategories=Object.entries(categories).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ const recent=stats.recent.filter(item=>item&&toolMap.has(item.id)).slice(0,8);
+ const setText=(id,text)=>{const element=document.getElementById(id);if(element)element.textContent=text;};
+ setText('statsTotal',total.toLocaleString('id-ID'));
+ setText('statsUnique',unique.toLocaleString('id-ID'));
+ setText('statsDays',Object.values(stats.byDay).filter(value=>Number(value)>0).length.toLocaleString('id-ID'));
+ setText('statsWeek',weekTotal.toLocaleString('id-ID'));
+ const chart=document.getElementById('statsActivity');
+ if(chart)chart.innerHTML=days.map(item=>{
+  const value=Number(stats.byDay[item.key])||0,height=value?Math.max(8,Math.round(value/maxDay*100)):5;
+  return`<div class="statsBarDay" aria-label="${item.label}: ${value} kali"><span class="statsBarValue">${value}</span><div class="statsBar" style="height:${height}%"></div><span>${item.label}</span></div>`;
+ }).join('');
+ const renderList=(id,items,empty)=>{const element=document.getElementById(id);if(!element)return;element.innerHTML=items.length?items.map(item=>`<div class="statsListRow"><span>${item.label}</span><strong>${item.value}</strong></div>`).join(''):`<p class="statsEmpty">${empty}</p>`;};
+ renderList('statsTopTools',topTools.map(([id,count])=>({label:`${toolMap.get(id).icon} ${toolMap.get(id).title}`,value:`${Number(count).toLocaleString('id-ID')}×`})),'Belum ada tool yang dibuka.');
+ renderList('statsTopCategories',topCategories.map(([name,count])=>({label:name,value:`${count.toLocaleString('id-ID')}×`})),'Kategori akan muncul setelah kamu memakai tools.');
+ renderList('statsRecent',recent.map(item=>({label:`${toolMap.get(item.id).icon} ${toolMap.get(item.id).title}`,value:item.at?new Date(item.at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):''})),'Riwayat tool yang baru dibuka akan tampil di sini.');
+ setText('statsNotice',wilverseStatsError?`Statistik lokal bermasalah: ${wilverseStatsError}`:'Statistik hanya tersimpan di browser/perangkat ini. Data mulai dihitung setelah fitur ini dipasang.');
+}
+function resetWilverseStats(){
+ if(!confirm('Hapus seluruh statistik penggunaan di browser ini?'))return;
+ try{localStorage.removeItem(WILVERSE_STATS_KEY);wilverseStatsError='';renderWilverseStats();}
+ catch(error){wilverseStatsError=error.message||'Statistik tidak dapat dihapus.';renderWilverseStats();}
+}
 function openTool(id){
+recordWilverseToolUse(id);
 stopMusicViz();
 const m=document.getElementById('modal'); const s=document.getElementById('sheet'); m.classList.add('open');
 let h=`<span style="float:right;font-size:22px;cursor:pointer" onclick="closeModal()">✕</span>`;
@@ -413,6 +511,7 @@ if(id=='nada') h+=`<input type="file" id="nadaFile" accept="audio/*" class="fiel
 if(id=='kompresvid') h+=`<div class="result">Cara kecilin video tanpa aplikasi:\n1. Buka WhatsApp > Kirim video ke diri sendiri (Pesan ke diri sendiri)\n2. Pilih kualitas HD / Standar, otomatis kekompres\n\nAtau di HP:\n- Android: Buka Galeri > Edit > Ekspor 720p\n- iPhone: Pengaturan > Kamera > Rekam Video > 720p\n\nVideo asli kamu tetap aman, tidak diupload.</div>`;
 if(id=='wifi') h+=`<button class="btn" onclick="tesSpeed()">Tes Kecepatan</button><div class="result" id="speedRes">Klik tombol, kita download file kecil 1MB untuk ngetes.</div>`;
 if(id=='deviceinfo') h+=`<div class="result" id="deviceDetails">Memuat informasi perangkat...</div><button class="btn" style="margin-top:10px" onclick="refreshDeviceInfo()">↻ Perbarui Info</button><p style="font-size:12px;color:#888;margin-top:10px">Informasi dibaca dari browser. Browser tidak memberikan akses ke IMEI, serial, atau model perangkat yang spesifik.</p>`;
+if(id=='stats') h+=`<div class="statsDashboard"><p class="statsIntro">Ringkasan pemakaian Wilverse. Data dicatat lokal di browser ini dan tidak dikirim ke server.</p><div class="statsCards"><div class="statsCard"><small>Tool dibuka</small><strong id="statsTotal">0</strong><span>Total sejak statistik aktif</span></div><div class="statsCard"><small>Tool unik</small><strong id="statsUnique">0</strong><span>Berbeda yang pernah dibuka</span></div><div class="statsCard"><small>Hari aktif</small><strong id="statsDays">0</strong><span>Dalam 90 hari terakhir</span></div><div class="statsCard"><small>7 hari terakhir</small><strong id="statsWeek">0</strong><span>Pembukaan tool</span></div></div><section class="statsPanel"><h3>Aktivitas 7 hari terakhir</h3><div class="statsBars" id="statsActivity" aria-label="Grafik aktivitas harian"></div></section><div class="statsPanel"><h3>Tool paling sering dibuka</h3><div class="statsList" id="statsTopTools"></div></div><div class="statsPanel"><h3>Kategori terpopuler</h3><div class="statsList" id="statsTopCategories"></div></div><div class="statsPanel"><h3>Terakhir dibuka</h3><div class="statsList" id="statsRecent"></div></div><p class="statsIntro" id="statsNotice" role="status" aria-live="polite"></p><button class="btn btn2 statsReset" onclick="resetWilverseStats()">Reset Statistik</button></div>`;
 if(id=='cyberglossary') h+=`<p style="font-size:13px;color:#666;margin-bottom:10px">Belajar istilah keamanan siber untuk melindungi akun dan perangkat. Materi ini bersifat edukasi dan tidak mengajarkan membobol sistem.</p><input id="cyberSearch" class="field" placeholder="Cari istilah, misalnya white hat atau phishing..." oninput="renderCyberGlossary()"><select id="cyberCategory" class="field" onchange="renderCyberGlossary()"><option value="Semua">Semua kategori</option><option value="Jenis hacker">Jenis hacker</option><option value="Ancaman">Ancaman</option><option value="Perlindungan">Perlindungan</option></select><div id="cyberTermsCount" style="font-size:12px;color:#777;margin:4px 0 8px" aria-live="polite"></div><div id="cyberTermsList"></div><div class="result" style="margin-top:12px;font-size:12px">Gunakan pengetahuan keamanan hanya pada akun dan sistem milikmu atau yang kamu punya izin tertulis untuk uji.</div>`;
 if(id=='phonephoto') h+=`<p style="font-size:13px;color:#666;margin-bottom:10px">Pilih screenshot halaman “Tentang telepon” atau “About phone”. Foto diproses di browser dan tidak diunggah. OCR membutuhkan internet untuk mengunduh mesin baca teks saat pertama kali dipakai.</p><input id="phonePhotoFile" type="file" accept="image/*" class="field" onchange="previewPhonePhoto(event)"><img id="phonePhotoPreview" class="phoneScanPreview" alt="Pratinjau screenshot perangkat" hidden><button class="btn" onclick="detectPhoneFromPhoto()">🔎 Baca Info dari Foto</button><div class="result" id="phonePhotoResult" aria-live="polite">Informasi yang tidak tertulis di gambar tidak bisa dideteksi.</div><div class="result" id="phonePhotoRaw" style="font-size:12px;white-space:pre-wrap" hidden></div>`;
 if(id=='screenshot') h+=`<div class="result">Cara Screenshot Panjang:\n\nAndroid (Samsung / Xiaomi / Vivo):\n1. Screenshot biasa (Tombol Power + Volume Bawah)\n2. Muncul tombol "Gulir / Scroll" - klik itu\n3. Tunggu sampai bawah, lalu Simpan\n\nAndroid lain: Buka Chrome > Titik 3 > Bagikan > Screenshot Panjang\n\niPhone: Screenshot > Klik preview > Pilih "Halaman Penuh" > Simpan PDF</div>`;
@@ -451,6 +550,7 @@ if(id=='htmlstudio') h+=`<div class="result" style="font-size:13px">Satu editor 
  <div><b>🌐 Live Preview</b><iframe id="studioFrame" title="Preview website" sandbox="allow-scripts allow-forms" style="width:100%;height:320px;border:2px solid #222;border-radius:14px;background:white;margin-top:8px"></iframe></div>
 </div>`
 s.innerHTML=h;
+if(id=='stats') renderWilverseStats();
 if(id=='deviceinfo') refreshDeviceInfo();
 if(id=='cyberglossary') renderCyberGlossary();
 if(id=='musicviz') initMusicViz();
