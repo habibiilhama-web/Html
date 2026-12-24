@@ -132,6 +132,19 @@ body.theme-dark .statsCard small,body.theme-dark .statsCard span,body.theme-dark
 body.theme-purple .statsCard,body.theme-purple .statsPanel{background:#2a1b40;color:#fff;border-color:#a77be8;box-shadow:none}
 body.theme-purple .statsListRow{background:#211633}
 body.theme-purple .statsCard small,body.theme-purple .statsCard span,body.theme-purple .statsIntro,body.theme-purple .statsEmpty,body.theme-purple .statsBarValue{color:#d8c6f0}
+.videoEditor{display:grid;gap:12px}
+.videoEditorPreview{position:relative;overflow:hidden;border:2px solid #2B2B2B;border-radius:16px;background:#111;min-height:180px;display:grid;place-items:center}
+.videoEditorPreview video{display:block;width:100%;max-height: min(52vh,420px);object-fit:contain}
+.videoEditorCaption{position:absolute;left:8%;right:8%;bottom:10%;color:#fff;text-align:center;font-size:clamp(16px,5vw,30px);font-weight:900;line-height:1.2;overflow-wrap:anywhere;text-shadow:0 2px 3px #000,0 0 8px #000;pointer-events:none}
+.videoEditorControls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.videoEditorControls label{display:block;font-size:13px;font-weight:800}
+.videoEditorControls .field{margin:5px 0 0}
+.videoEditorActions{display:flex;gap:8px;flex-wrap:wrap}
+.videoEditorActions .btn{flex:1;min-width:140px}
+.videoEditorStatus{font-size:13px;line-height:1.5;color:#666}
+body.theme-dark .videoEditorPreview,body.theme-purple .videoEditorPreview{border-color:#697086}
+body.theme-dark .videoEditorStatus,body.theme-purple .videoEditorStatus{color:#c3c8d4}
+@media(max-width:360px){.videoEditorControls{grid-template-columns:1fr}}
 .chessControls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .chessControls select{flex:1;min-width:145px;margin:0}
 .chessBoard{width:min(100%,440px);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);margin:12px auto;border:4px solid #382b24;border-radius:8px;overflow:hidden;touch-action:manipulation}
@@ -280,6 +293,7 @@ const tools=[
 {id:'cyberglossary',cat:'Utilities',cls:'c6',icon:'🛡️',title:'Kamus Siber',desc:'Kenali jenis hacker dan istilah keamanan digital'},
 {id:'phonephoto',cat:'Utilities',cls:'c6',icon:'🔎',title:'Deteksi Info HP dari Foto',desc:'Baca model dan spesifikasi dari screenshot Tentang Telepon'},
 {id:'stats',cat:'Utilities',cls:'c7',icon:'📊',title:'Dashboard Statistik',desc:'Lihat aktivitas, tool paling sering dibuka, dan tren penggunaan'},
+{id:'videoeditor',cat:'Canvas',cls:'c3',icon:'🎞️',title:'Editor Video',desc:'Potong klip, atur filter, tambah teks, dan ekspor di browser'},
 {id:'screenshot',cat:'Canvas',cls:'c5',icon:'📸',title:'Foto Full Web',desc:'Panduan screenshot panjang'},
 {id:'translate',cat:'AI',cls:'c6',icon:'🌐',title:'Translate',desc:'Indonesia <-> Inggris cepat'},
 {id:'zodiak',cat:'Utilities',cls:'c7',icon:'⭐',title:'Zodiak & Weton',desc:'Cek zodiak dari tanggal lahir'},
@@ -315,7 +329,7 @@ function render(list){const g=document.getElementById('grid'); g.innerHTML=''; d
 function filterCat(c,el){curCat=c;document.querySelectorAll('.cat').forEach(x=>x.classList.remove('active'));el.classList.add('active');doSearch()}
 function doSearch(){const q=document.getElementById('search').value.toLowerCase(); let f=tools.filter(t=>(curCat=='Semua'||t.cat==curCat)&&(t.title.toLowerCase().includes(q)||t.desc.toLowerCase().includes(q))); render(f);}
 function goHome(el){document.querySelectorAll('.bnav').forEach(x=>x.classList.remove('active'));el.classList.add('active');window.scrollTo({top:0,behavior:'smooth'})}
-function closeModal(){document.getElementById('modal').classList.remove('open');stopMusicViz();if(phonePhotoPreviewUrl){URL.revokeObjectURL(phonePhotoPreviewUrl);phonePhotoPreviewUrl=null;} try{speechSynthesis.cancel()}catch(e){}}
+function closeModal(){document.getElementById('modal').classList.remove('open');wilverseVideoDispose();stopMusicViz();if(phonePhotoPreviewUrl){URL.revokeObjectURL(phonePhotoPreviewUrl);phonePhotoPreviewUrl=null;} try{speechSynthesis.cancel()}catch(e){}}
 const VIOLET_STUDIO_INVITE='https://chat.whatsapp.com/HBMLjJD00OcLnKw6DJshl4';
 function openVioletStudioGroup(){window.open(VIOLET_STUDIO_INVITE,'_blank','noopener,noreferrer');}
 async function copyVioletStudioInvite(){
@@ -399,8 +413,170 @@ function resetWilverseStats(){
  try{localStorage.removeItem(WILVERSE_STATS_KEY);wilverseStatsError='';renderWilverseStats();}
  catch(error){wilverseStatsError=error.message||'Statistik tidak dapat dihapus.';renderWilverseStats();}
 }
+let wilverseVideoInputUrl=null,wilverseVideoResultUrl=null,wilverseVideoRecorder=null,wilverseVideoFrame=0,wilverseVideoStream=null,wilverseVideoSourceStream=null,wilverseVideoChunks=[],wilverseVideoOriginalMuted=false;
+function wilverseVideoStatus(message){
+ const status=document.getElementById('videoEditorStatus');
+ if(status)status.textContent=message;
+}
+function wilverseVideoReleaseStream(){
+ if(wilverseVideoStream){wilverseVideoStream.getTracks().forEach(track=>track.stop());wilverseVideoStream=null;}
+ if(wilverseVideoSourceStream){wilverseVideoSourceStream.getTracks().forEach(track=>track.stop());wilverseVideoSourceStream=null;}
+}
+function wilverseVideoClearResult(){
+ const link=document.getElementById('videoEditorDownload');
+ if(link){link.hidden=true;link.removeAttribute('href');}
+ if(wilverseVideoResultUrl){URL.revokeObjectURL(wilverseVideoResultUrl);wilverseVideoResultUrl=null;}
+}
+function wilverseVideoLoad(event){
+ const file=event.target.files?.[0],video=document.getElementById('videoEditorSource');
+ if(!file||!video)return;
+ if(!file.type.startsWith('video/')){wilverseVideoStatus('Pilih file video yang valid.');event.target.value='';return;}
+ if(file.size>300*1024*1024){wilverseVideoStatus('Ukuran video maksimal 300 MB agar proses tetap ringan di browser.');event.target.value='';return;}
+ cancelWilverseVideoExport();
+ if(wilverseVideoInputUrl)URL.revokeObjectURL(wilverseVideoInputUrl);
+ wilverseVideoClearResult();
+ wilverseVideoInputUrl=URL.createObjectURL(file);
+ video.src=wilverseVideoInputUrl;video.load();
+ wilverseVideoStatus(`Memuat ${file.name}...`);
+}
+function wilverseVideoMetadata(){
+ const video=document.getElementById('videoEditorSource'),start=document.getElementById('videoEditorStart'),end=document.getElementById('videoEditorEnd');
+ if(!video||!Number.isFinite(video.duration))return;
+ start.max=String(Math.max(0,video.duration-.1));start.value='0';
+ end.max=String(video.duration);end.value=String(video.duration.toFixed(1));
+ wilverseVideoStatus(`Video siap • ${video.videoWidth} × ${video.videoHeight} • ${wilverseVideoTime(video.duration)}. Ekspor dibatasi maksimal 1920 px pada sisi terpanjang.`);
+}
+function wilverseVideoTime(seconds){
+ if(!Number.isFinite(seconds))return'--:--';
+ const minutes=Math.floor(seconds/60),remaining=Math.floor(seconds%60);
+ return`${String(minutes).padStart(2,'0')}:${String(remaining).padStart(2,'0')}`;
+}
+function wilverseVideoFilter(){
+ const filters={none:'none',vivid:'saturate(1.45) contrast(1.08)',mono:'grayscale(1)',warm:'sepia(.32) saturate(1.15)',bright:'brightness(1.15) contrast(1.04)'};
+ return filters[document.getElementById('videoEditorFilter')?.value]||'none';
+}
+function wilverseVideoPreviewUpdate(){
+ const video=document.getElementById('videoEditorSource'),caption=document.getElementById('videoEditorCaptionPreview');
+ if(video)video.style.filter=wilverseVideoFilter();
+ if(caption)caption.textContent=document.getElementById('videoEditorText')?.value.trim()||'';
+}
+function wilverseVideoSeekToStart(){
+ const video=document.getElementById('videoEditorSource'),start=Number(document.getElementById('videoEditorStart')?.value)||0,end=Number(document.getElementById('videoEditorEnd')?.value)||video?.duration;
+ if(video&&Number.isFinite(end)&&video.currentTime>=end){
+  if(wilverseVideoRecorder)wilverseVideoFinishExport();
+  else{video.pause();video.currentTime=start;}
+ }
+}
+function wilverseVideoGetMimeType(){
+ const options=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm','video/mp4'];
+ return options.find(type=>MediaRecorder.isTypeSupported(type))||'';
+}
+function wilverseVideoFinishExport(){
+ if(!wilverseVideoRecorder)return;
+ const recorder=wilverseVideoRecorder;
+ cancelAnimationFrame(wilverseVideoFrame);wilverseVideoFrame=0;
+ const video=document.getElementById('videoEditorSource');if(video)video.pause();
+ if(recorder.state!=='inactive')recorder.stop();
+}
+function wilverseVideoRenderFrame(){
+ const video=document.getElementById('videoEditorSource'),canvas=document.getElementById('videoEditorCanvas');
+ if(!video||!canvas||!wilverseVideoRecorder||wilverseVideoRecorder.state!=='recording')return;
+ const context=canvas.getContext('2d');
+ if(!context){wilverseVideoStatus('Browser tidak dapat membuat kanvas video.');wilverseVideoFinishExport();return;}
+ context.filter=wilverseVideoFilter();
+ context.drawImage(video,0,0,canvas.width,canvas.height);
+ context.filter='none';
+ const caption=document.getElementById('videoEditorText')?.value.trim();
+ if(caption){
+  const fontSize=Math.max(22,Math.round(canvas.width*.055)),maxWidth=canvas.width*.84;
+  context.font=`800 ${fontSize}px sans-serif`;context.textAlign='center';context.textBaseline='bottom';
+  const words=caption.split(/\s+/),lines=[];let line='';
+  words.forEach(word=>{const test=line?`${line} ${word}`:word;if(context.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;});
+  if(line)lines.push(line);
+  const lineHeight=fontSize*1.18,padding=fontSize*.35;
+  lines.forEach((text,index)=>{const y=canvas.height*.88-(lines.length-1-index)*lineHeight;context.lineWidth=Math.max(3,fontSize*.14);context.strokeStyle='rgba(0,0,0,.85)';context.fillStyle='#fff';context.strokeText(text,canvas.width/2,y,maxWidth);context.fillText(text,canvas.width/2,y,maxWidth);});
+ }
+ const start=Number(document.getElementById('videoEditorStart')?.value)||0,end=Number(document.getElementById('videoEditorEnd')?.value)||video.duration;
+ const progress=end>start?Math.max(0,Math.min(100,(video.currentTime-start)/(end-start)*100)):100;
+ wilverseVideoStatus(`Mengekspor video... ${Math.floor(progress)}%`);
+ if(video.currentTime>=end||video.ended){wilverseVideoFinishExport();return;}
+ wilverseVideoFrame=requestAnimationFrame(wilverseVideoRenderFrame);
+}
+async function wilverseVideoExport(){
+ const video=document.getElementById('videoEditorSource'),canvas=document.getElementById('videoEditorCanvas');
+ if(!video?.src||!Number.isFinite(video.duration)){wilverseVideoStatus('Pilih video yang siap diputar terlebih dahulu.');return;}
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){wilverseVideoStatus('Ekspor tidak didukung browser ini. Coba browser desktop/Chrome terbaru.');return;}
+ if(wilverseVideoRecorder){wilverseVideoStatus('Ekspor sedang berjalan.');return;}
+ const start=Number(document.getElementById('videoEditorStart').value),end=Number(document.getElementById('videoEditorEnd').value),muted=document.getElementById('videoEditorMute').checked;
+ if(!Number.isFinite(start)||!Number.isFinite(end)||start<0||end>video.duration||end<=start){wilverseVideoStatus('Atur waktu mulai dan selesai yang valid.');return;}
+ const mimeType=wilverseVideoGetMimeType();
+ if(!mimeType){wilverseVideoStatus('Browser tidak memiliki format ekspor video yang didukung. Coba Chrome, Edge, atau Firefox terbaru.');return;}
+ cancelAnimationFrame(wilverseVideoFrame);wilverseVideoReleaseStream();wilverseVideoClearResult();wilverseVideoChunks=[];
+ const scale=Math.min(1,1920/Math.max(video.videoWidth,video.videoHeight));
+ canvas.width=Math.max(1,Math.round(video.videoWidth*scale));canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+ const videoStream=canvas.captureStream(30),tracks=[...videoStream.getVideoTracks()];
+ if(!muted){
+  const capture=video.captureStream||video.mozCaptureStream;
+  if(!capture){videoStream.getTracks().forEach(track=>track.stop());wilverseVideoStatus('Browser ini tidak dapat mengekspor audio. Aktifkan Bisukan audio atau gunakan Chrome/Firefox terbaru.');return;}
+  try{
+    wilverseVideoSourceStream=capture.call(video);
+    const audioTracks=wilverseVideoSourceStream.getAudioTracks();
+    if(!audioTracks.length){videoStream.getTracks().forEach(track=>track.stop());wilverseVideoReleaseStream();wilverseVideoStatus('Audio video tidak dapat diambil. Aktifkan Bisukan audio untuk mengekspor tanpa suara.');return;}
+   tracks.push(...audioTracks);
+   }catch(error){videoStream.getTracks().forEach(track=>track.stop());wilverseVideoReleaseStream();wilverseVideoStatus(`Gagal menyiapkan audio: ${error.message||'Format tidak didukung.'}`);return;}
+ }
+ wilverseVideoStream=new MediaStream(tracks);
+ try{
+  wilverseVideoRecorder=new MediaRecorder(wilverseVideoStream,{mimeType});
+   const recorder=wilverseVideoRecorder;
+  wilverseVideoRecorder.ondataavailable=event=>{if(event.data?.size)wilverseVideoChunks.push(event.data);};
+  wilverseVideoRecorder.onerror=event=>{wilverseVideoStatus(`Ekspor gagal: ${event.error?.message||'Perekam browser mengalami masalah.'}`);wilverseVideoFinishExport();};
+  wilverseVideoRecorder.onstop=()=>{
+  const recorderType=recorder.mimeType||mimeType;
+  if(wilverseVideoRecorder===recorder){wilverseVideoRecorder=null;wilverseVideoReleaseStream();}
+  video.muted=wilverseVideoOriginalMuted;
+   if(!wilverseVideoChunks.length){wilverseVideoStatus('Ekspor tidak menghasilkan video. Coba lagi dengan klip lebih pendek.');return;}
+   const blob=new Blob(wilverseVideoChunks,{type:recorderType});wilverseVideoChunks=[];
+   if(!blob.size){wilverseVideoStatus('File hasil ekspor kosong. Coba format video lain.');return;}
+   wilverseVideoResultUrl=URL.createObjectURL(blob);
+   const link=document.getElementById('videoEditorDownload');
+   if(link){link.href=wilverseVideoResultUrl;link.download=`wilverse-edit.${recorderType.includes('mp4')?'mp4':'webm'}`;link.hidden=false;}
+   wilverseVideoStatus(`Selesai • ${ (blob.size/1024/1024).toFixed(1) } MB. Unduh video hasil edit.`);
+  };
+  wilverseVideoOriginalMuted=video.muted;video.muted=muted;video.currentTime=start;
+  await new Promise((resolve,reject)=>{
+   if(Math.abs(video.currentTime-start)<.05)return resolve();
+   video.addEventListener('seeked',resolve,{once:true});video.addEventListener('error',()=>reject(new Error('Video gagal diputar.')),{once:true});
+  });
+  wilverseVideoRecorder.start(250);
+  await video.play();
+  wilverseVideoRenderFrame();
+ }catch(error){
+  wilverseVideoStatus(`Ekspor gagal: ${error.message||'Browser tidak dapat memproses video ini.'}`);
+  if(wilverseVideoRecorder)wilverseVideoFinishExport();else wilverseVideoReleaseStream();
+ }
+}
+function cancelWilverseVideoExport(){
+ cancelAnimationFrame(wilverseVideoFrame);wilverseVideoFrame=0;
+ const video=document.getElementById('videoEditorSource');if(video)video.pause();
+ if(wilverseVideoRecorder&&wilverseVideoRecorder.state!=='inactive'){
+  const recorder=wilverseVideoRecorder;wilverseVideoRecorder=null;
+  recorder.onstop=null;recorder.onerror=null;
+  try{recorder.stop();}catch(_){}
+ }
+ wilverseVideoReleaseStream();wilverseVideoChunks=[];
+ if(video)video.muted=wilverseVideoOriginalMuted;
+}
+function wilverseVideoDispose(){
+ cancelWilverseVideoExport();
+ const video=document.getElementById('videoEditorSource');
+ if(video){video.removeAttribute('src');video.load();}
+ if(wilverseVideoInputUrl){URL.revokeObjectURL(wilverseVideoInputUrl);wilverseVideoInputUrl=null;}
+ wilverseVideoClearResult();wilverseVideoChunks=[];
+}
 function openTool(id){
 recordWilverseToolUse(id);
+wilverseVideoDispose();
 stopMusicViz();
 const m=document.getElementById('modal'); const s=document.getElementById('sheet'); m.classList.add('open');
 let h=`<span style="float:right;font-size:22px;cursor:pointer" onclick="closeModal()">✕</span>`;
@@ -512,6 +688,7 @@ if(id=='kompresvid') h+=`<div class="result">Cara kecilin video tanpa aplikasi:\
 if(id=='wifi') h+=`<button class="btn" onclick="tesSpeed()">Tes Kecepatan</button><div class="result" id="speedRes">Klik tombol, kita download file kecil 1MB untuk ngetes.</div>`;
 if(id=='deviceinfo') h+=`<div class="result" id="deviceDetails">Memuat informasi perangkat...</div><button class="btn" style="margin-top:10px" onclick="refreshDeviceInfo()">↻ Perbarui Info</button><p style="font-size:12px;color:#888;margin-top:10px">Informasi dibaca dari browser. Browser tidak memberikan akses ke IMEI, serial, atau model perangkat yang spesifik.</p>`;
 if(id=='stats') h+=`<div class="statsDashboard"><p class="statsIntro">Ringkasan pemakaian Wilverse. Data dicatat lokal di browser ini dan tidak dikirim ke server.</p><div class="statsCards"><div class="statsCard"><small>Tool dibuka</small><strong id="statsTotal">0</strong><span>Total sejak statistik aktif</span></div><div class="statsCard"><small>Tool unik</small><strong id="statsUnique">0</strong><span>Berbeda yang pernah dibuka</span></div><div class="statsCard"><small>Hari aktif</small><strong id="statsDays">0</strong><span>Dalam 90 hari terakhir</span></div><div class="statsCard"><small>7 hari terakhir</small><strong id="statsWeek">0</strong><span>Pembukaan tool</span></div></div><section class="statsPanel"><h3>Aktivitas 7 hari terakhir</h3><div class="statsBars" id="statsActivity" aria-label="Grafik aktivitas harian"></div></section><div class="statsPanel"><h3>Tool paling sering dibuka</h3><div class="statsList" id="statsTopTools"></div></div><div class="statsPanel"><h3>Kategori terpopuler</h3><div class="statsList" id="statsTopCategories"></div></div><div class="statsPanel"><h3>Terakhir dibuka</h3><div class="statsList" id="statsRecent"></div></div><p class="statsIntro" id="statsNotice" role="status" aria-live="polite"></p><button class="btn btn2 statsReset" onclick="resetWilverseStats()">Reset Statistik</button></div>`;
+if(id=='videoeditor') h+=`<div class="videoEditor"><p class="statsIntro">Edit klip di browser: potong awal/akhir, pilih filter, tambahkan teks, lalu ekspor. Video tidak diunggah. Ekspor berjalan saat halaman terbuka dan dapat memakai banyak memori; coba klip pendek terlebih dahulu.</p><input id="videoEditorFile" type="file" accept="video/*" class="field" aria-label="Pilih video" onchange="wilverseVideoLoad(event)"><div class="videoEditorPreview"><video id="videoEditorSource" controls playsinline preload="metadata" onloadedmetadata="wilverseVideoMetadata()" ontimeupdate="wilverseVideoSeekToStart()"></video><div class="videoEditorCaption" id="videoEditorCaptionPreview"></div></div><div class="videoEditorControls"><label>Mulai (detik)<input id="videoEditorStart" class="field" type="number" min="0" step="0.1" value="0" onchange="wilverseVideoSeekToStart()"></label><label>Selesai (detik)<input id="videoEditorEnd" class="field" type="number" min="0" step="0.1" value="0"></label><label>Filter<select id="videoEditorFilter" class="field" onchange="wilverseVideoPreviewUpdate()"><option value="none">Asli</option><option value="vivid">Warna cerah</option><option value="mono">Hitam putih</option><option value="warm">Hangat</option><option value="bright">Lebih terang</option></select></label><label>Teks di video<input id="videoEditorText" class="field" maxlength="80" placeholder="Tambah teks..." oninput="wilverseVideoPreviewUpdate()"></label></div><label class="settingsRow" style="justify-content:flex-start"><input type="checkbox" id="videoEditorMute"><span>Bisukan audio</span></label><div class="videoEditorActions"><button class="btn" onclick="wilverseVideoExport()">🎬 Ekspor Video</button><a id="videoEditorDownload" hidden download="wilverse-edit.webm"><button class="btn btn2" type="button">⬇️ Unduh Hasil</button></a></div><p id="videoEditorStatus" class="videoEditorStatus" role="status" aria-live="polite">Pilih video dari perangkat untuk mulai mengedit.</p><canvas id="videoEditorCanvas" hidden></canvas></div>`;
 if(id=='cyberglossary') h+=`<p style="font-size:13px;color:#666;margin-bottom:10px">Belajar istilah keamanan siber untuk melindungi akun dan perangkat. Materi ini bersifat edukasi dan tidak mengajarkan membobol sistem.</p><input id="cyberSearch" class="field" placeholder="Cari istilah, misalnya white hat atau phishing..." oninput="renderCyberGlossary()"><select id="cyberCategory" class="field" onchange="renderCyberGlossary()"><option value="Semua">Semua kategori</option><option value="Jenis hacker">Jenis hacker</option><option value="Ancaman">Ancaman</option><option value="Perlindungan">Perlindungan</option></select><div id="cyberTermsCount" style="font-size:12px;color:#777;margin:4px 0 8px" aria-live="polite"></div><div id="cyberTermsList"></div><div class="result" style="margin-top:12px;font-size:12px">Gunakan pengetahuan keamanan hanya pada akun dan sistem milikmu atau yang kamu punya izin tertulis untuk uji.</div>`;
 if(id=='phonephoto') h+=`<p style="font-size:13px;color:#666;margin-bottom:10px">Pilih screenshot halaman “Tentang telepon” atau “About phone”. Foto diproses di browser dan tidak diunggah. OCR membutuhkan internet untuk mengunduh mesin baca teks saat pertama kali dipakai.</p><input id="phonePhotoFile" type="file" accept="image/*" class="field" onchange="previewPhonePhoto(event)"><img id="phonePhotoPreview" class="phoneScanPreview" alt="Pratinjau screenshot perangkat" hidden><button class="btn" onclick="detectPhoneFromPhoto()">🔎 Baca Info dari Foto</button><div class="result" id="phonePhotoResult" aria-live="polite">Informasi yang tidak tertulis di gambar tidak bisa dideteksi.</div><div class="result" id="phonePhotoRaw" style="font-size:12px;white-space:pre-wrap" hidden></div>`;
 if(id=='screenshot') h+=`<div class="result">Cara Screenshot Panjang:\n\nAndroid (Samsung / Xiaomi / Vivo):\n1. Screenshot biasa (Tombol Power + Volume Bawah)\n2. Muncul tombol "Gulir / Scroll" - klik itu\n3. Tunggu sampai bawah, lalu Simpan\n\nAndroid lain: Buka Chrome > Titik 3 > Bagikan > Screenshot Panjang\n\niPhone: Screenshot > Klik preview > Pilih "Halaman Penuh" > Simpan PDF</div>`;
@@ -550,6 +727,7 @@ if(id=='htmlstudio') h+=`<div class="result" style="font-size:13px">Satu editor 
  <div><b>🌐 Live Preview</b><iframe id="studioFrame" title="Preview website" sandbox="allow-scripts allow-forms" style="width:100%;height:320px;border:2px solid #222;border-radius:14px;background:white;margin-top:8px"></iframe></div>
 </div>`
 s.innerHTML=h;
+if(id=='videoeditor') wilverseVideoPreviewUpdate();
 if(id=='stats') renderWilverseStats();
 if(id=='deviceinfo') refreshDeviceInfo();
 if(id=='cyberglossary') renderCyberGlossary();
