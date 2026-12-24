@@ -421,13 +421,13 @@ function resetWilverseStats(){
  catch(error){wilverseStatsError=error.message||'Statistik tidak dapat dihapus.';renderWilverseStats();}
 }
 const WILVERSE_TIKTOK_PLAYLIST='wilverseTikTokPlaylist';
-const WILVERSE_TIKTOK_EXAMPLE='https://www.tiktok.com/@scout2015/video/6718335390845095173';
 let wilverseTikTokPool=[];
+let wilverseTikTokPoolSource='';
 function getWilverseTikTokPlaylist(){
  try{
-  const text=localStorage.getItem(WILVERSE_TIKTOK_PLAYLIST)||WILVERSE_TIKTOK_EXAMPLE;
-  return [...new Set(text.split(/[\n,\s]+/).map(value=>value.trim()).filter(value=>/^https?:\/\/(?:www\.|m\.|vm\.)?tiktok\.com\//i.test(value)))];
- }catch(_){return[WILVERSE_TIKTOK_EXAMPLE];}
+  const text=localStorage.getItem(WILVERSE_TIKTOK_PLAYLIST)||'';
+  return [...new Set(text.split(/[\n,\s]+/).map(value=>value.trim()).filter(value=>parseWilverseTikTokUrl(value)?.id))];
+ }catch(_){return[];}
 }
 function parseWilverseTikTokUrl(url){
  try{
@@ -441,17 +441,22 @@ function parseWilverseTikTokUrl(url){
 function saveWilverseTikTokPlaylist(){
  const input=document.getElementById('tiktokRandomLinks');
  if(!input)return;
- const valid=[...new Set(input.value.split(/[\n,\s]+/).map(value=>value.trim()).filter(value=>parseWilverseTikTokUrl(value)))];
- try{localStorage.setItem(WILVERSE_TIKTOK_PLAYLIST,valid.join('\n'));}catch(_){}
+ const all=[...new Set(input.value.split(/[\n,\s]+/).map(value=>value.trim()).filter(Boolean))];
+ const valid=all.filter(value=>parseWilverseTikTokUrl(value)?.id);
+ wilverseTikTokPool=[];wilverseTikTokPoolSource='';
+ let storageError='';
+ try{localStorage.setItem(WILVERSE_TIKTOK_PLAYLIST,valid.join('\n'));}
+ catch(error){storageError=` Penyimpanan browser gagal: ${error.message||'tidak tersedia.'}`;}
  input.value=valid.join('\n');
  const status=document.getElementById('tiktokRandomStatus');
- if(status)status.textContent=valid.length?`${valid.length} link TikTok publik tersimpan.`:'Belum ada link TikTok yang valid.';
+ if(status)status.textContent=(valid.length?`${valid.length} video valid tersimpan${all.length>valid.length?`; ${all.length-valid.length} link tidak valid dilewati`:''}. Acak memilih dari daftar ini tanpa mengulang sampai semua terpilih.`:'Belum ada link video valid. Gunakan link TikTok publik yang memuat /video/ID.')+storageError;
 }
 function initWilverseTikTokRandom(){
  const input=document.getElementById('tiktokRandomLinks');
  if(input&&!input.value)input.value=getWilverseTikTokPlaylist().join('\n');
- wilverseTikTokPool=[];
- wilverseTikTokStatus('Siap memutar acak. Tekan Acak Video.');
+ wilverseTikTokPool=[];wilverseTikTokPoolSource='';
+ const count=(input?.value.split(/[\n,\s]+/).filter(value=>parseWilverseTikTokUrl(value)?.id)||[]).length;
+ wilverseTikTokStatus(count?`${count} video di playlist. Pengacakan hanya memilih dari link yang kamu masukkan.`:'Belum ada playlist. Tambahkan minimal 2 link video TikTok publik agar hasilnya benar-benar bisa berganti.');
 }
 function wilverseTikTokStatus(text){
  const status=document.getElementById('tiktokRandomStatus');
@@ -459,12 +464,15 @@ function wilverseTikTokStatus(text){
 }
 function randomWilverseTikTok(){
  const input=document.getElementById('tiktokRandomLinks');
- const raw=input?.value||getWilverseTikTokPlaylist().join('\n');
- const links=[...new Set(raw.split(/[\n,\s]+/).map(value=>value.trim()).filter(value=>parseWilverseTikTokUrl(value)))];
+ const raw=input?.value??getWilverseTikTokPlaylist().join('\n');
+ const links=[...new Set(raw.split(/[\n,\s]+/).map(value=>value.trim()).filter(value=>parseWilverseTikTokUrl(value)?.id))];
  if(!links.length){
-  wilverseTikTokStatus('Tambahkan minimal satu link TikTok publik, misalnya https://www.tiktok.com/@nama/video/1234567890');
+  wilverseTikTokStatus('Tambahkan link video publik TikTok yang memuat /video/ID. TikTok tidak menyediakan feed acak umum untuk disematkan di sini.');
   return;
  }
+ const source=links.slice().sort().join('\n');
+ if(source!==wilverseTikTokPoolSource){wilverseTikTokPool=[];wilverseTikTokPoolSource=source;}
+ if(links.length===1)wilverseTikTokStatus('Playlist baru berisi satu video, jadi belum bisa berganti acak. Tambahkan link video lain.');
  if(wilverseTikTokPool.length===0){
   wilverseTikTokPool=links.slice();
   for(let i=wilverseTikTokPool.length-1;i>0;i--){
@@ -483,8 +491,8 @@ function randomWilverseTikTok(){
   frame.src=`https://www.tiktok.com/embed/v2/${encodeURIComponent(parsed.id)}?lang=id-ID`;
   frame.hidden=false;
   if(open){open.href=url;open.hidden=false;}
-  if(meta)meta.innerHTML=`<small>Video acak dari playlist</small><small>${wilverseTikTokPool.length} tersisa</small>`;
-  wilverseTikTokStatus('Memuat video publik resmi melalui embed TikTok.');
+  if(meta)meta.innerHTML=`<small>${links.length===1?'Video dari playlist':'Acak dari playlist'}</small><small>${wilverseTikTokPool.length} belum diputar</small>`;
+  wilverseTikTokStatus(links.length===1?'Playlist berisi satu video; tambahkan link lain supaya hasil acak bisa berganti.':'Memuat video publik resmi. Setiap link dipilih acak sekali sebelum playlist diacak ulang.');
  }else{
   frame.hidden=true;
   if(open){open.href=url;open.hidden=false;}
@@ -774,7 +782,7 @@ if(id=='translate') h+=`<textarea id="trText" class="field" rows="3" placeholder
 if(id=='zodiak') h+=`<input type="date" id="zodiakTgl" class="field"><button class="btn" onclick="cekZodiak()">Cek Zodiak</button><div class="result" id="zodiakRes"></div>`;
 if(id=='quotes') h+=`<button class="btn" onclick="acakQuotes()">Quotes Lain</button><div class="result" id="quotesBox" style="font-size:18px;text-align:center">Loading...</div>`;
 if(id=='tiktokdl') h+=`<div class="result">⚠️ Aman & Legal:\nFitur ini HANYA untuk video milikmu sendiri / video bebas hak cipta.\n\nCara aman:\n1. Buka TikTok > Video kamu sendiri > Bagikan > Salin Tautan\n2. Buka https://ssstik.io atau https://snaptik.app\n3. Tempel link di sana\n\nJangan download & reupload video orang tanpa izin, bisa kena pelanggaran hak cipta.</div><input id="dlLink" class="field" placeholder="Tempel link video milikmu"><button class="btn" onclick="window.open('https://ssstik.io/id','_blank')">Buka Downloader Resmi</button>`;
-if(id=='tiktokrandom') h+=`<div class="videoEditor"><p class="statsIntro">Masukkan link video TikTok publik milikmu atau video yang boleh kamu tonton. Wilverse memutar acak memakai embed resmi TikTok; tidak mengunduh atau menyimpan video.</p><textarea id="tiktokRandomLinks" class="field" rows="5" spellcheck="false" placeholder="Satu link TikTok per baris&#10;https://www.tiktok.com/@nama/video/1234567890"></textarea><div class="tiktokRandomActions"><button class="btn" onclick="saveWilverseTikTokPlaylist()">💾 Simpan Playlist</button><button class="btn btn2" onclick="randomWilverseTikTok()">🎲 Acak Video</button></div><div class="tiktokRandomMeta" id="tiktokRandomMeta"><small>Playlist link publik</small><small>Data tersimpan lokal</small></div><iframe id="tiktokRandomFrame" class="tiktokRandomFrame" title="Pemutar video TikTok acak" loading="lazy" allow="encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe><a id="tiktokRandomOpen" class="btn btn2" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;text-decoration:none;margin-top:10px" hidden>Buka Video Asli di TikTok</a><p id="tiktokRandomStatus" class="videoEditorStatus" role="status" aria-live="polite">Tambahkan link atau gunakan contoh bawaan.</p></div>`;
+if(id=='tiktokrandom') h+=`<div class="videoEditor"><p class="statsIntro">Video diputar langsung di halaman lewat embed resmi TikTok. Tempel beberapa link video publik di bawah ini: tombol Acak memilih dari playlist tersebut, bukan dari seluruh katalog TikTok. Tidak mengunduh atau meng-host ulang video.</p><textarea id="tiktokRandomLinks" class="field" rows="5" spellcheck="false" placeholder="Satu link TikTok per baris&#10;https://www.tiktok.com/@nama/video/1234567890"></textarea><div class="tiktokRandomActions"><button class="btn" onclick="saveWilverseTikTokPlaylist()">💾 Simpan Playlist</button><button class="btn btn2" onclick="randomWilverseTikTok()">🎲 Acak Video</button></div><div class="tiktokRandomMeta" id="tiktokRandomMeta"><small>Playlist link publik</small><small>Data tersimpan lokal</small></div><iframe id="tiktokRandomFrame" class="tiktokRandomFrame" title="Pemutar video TikTok acak" loading="lazy" allow="encrypted-media; fullscreen" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe><a id="tiktokRandomOpen" class="btn btn2" target="_blank" rel="noopener noreferrer" style="display:block;text-align:center;text-decoration:none;margin-top:10px" hidden>Buka Video Asli di TikTok</a><p id="tiktokRandomStatus" class="videoEditorStatus" role="status" aria-live="polite">Tempel beberapa link video publik untuk mulai.</p></div>`;
 if(id=='ytcek') h+=`<input id="ytLink" class="field" placeholder="Tempel link YouTube"><button class="btn" onclick="cekYT()">Cek Info Video</button><div id="ytBox"></div>`;
 if(id=='igcek') h+=`<input id="igUser" class="field" placeholder="Username IG tanpa @, contoh: nasa"><button class="btn" onclick="cekIG()">Cek Profil</button><div id="igBox"></div><p style="font-size:12px;color:#888">Hanya data publik. Jangan gunakan untuk stalking / spam.</p>`;
 if(id=='jadwal') h+=`<div class="result" id="kalenderBox"></div><button class="btn" style="margin-top:10px" onclick="loadKalender()">Lihat Kalender Hari Ini</button>`;
